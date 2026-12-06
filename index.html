@@ -49,7 +49,7 @@ h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;letter-spacing:.01e
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .grid2 label,.grid4 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .head h2{font-size:28px}
 .datenav{display:flex;align-items:center;gap:4px}
 .datenav button{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:34px;height:34px;font-size:18px}
@@ -68,6 +68,8 @@ h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;letter-spacing:.01e
 .entry .k{font-size:13px;color:var(--muted)}
 .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 6px;border-radius:5px;white-space:nowrap;vertical-align:middle}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.ai{background:#ECE6F8;color:#6B4FB8}
+@media (prefers-color-scheme:dark){.tag.ai{background:#2A2340;color:#B9A2F2}}
 .tag.ok{background:var(--accent-soft);color:var(--accent)}
 .banner{border-radius:10px;padding:9px 12px;font-size:13.5px}
 .banner.ok{background:var(--ok-soft)}.banner.warn{background:var(--warn-soft)}.banner.crit{background:var(--crit-soft)}

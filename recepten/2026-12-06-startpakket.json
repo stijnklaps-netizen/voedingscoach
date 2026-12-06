@@ -1,0 +1,13 @@
+{"id":"p20261206","name":"Startpakket: eiwitrijk en mager","date":"2026-12-06","description":"10 recepten voor een cut bij gevorderden: veel eiwit, beperkt vet, koolhydraten die meeschalen met trainings- en rustdagen.",
+"recipes":[
+ {"id":"wok","n":"Kalkoenwok met rijst","slot":"diner","note":"Bak de kalkoen in de olie, voeg groente toe en blus met sojasaus (kcal verwaarloosbaar).","items":[["kalkoen",150],["pap",100,"vast"],["courg",100,"vast"],["ui",50,"vast"],["ri",70],["oli",5]]},
+ {"id":"kabeljauw","n":"Kabeljauw met aardappelen en broccoli","slot":"diner","note":"Kabeljauw 12 min in de oven op 200°C, aardappelen koken of in de airfryer.","items":[["kabel",180],["aar",300],["brc",200,"vast"],["oli",5]]},
+ {"id":"bolo","n":"Magere pasta bolognese","slot":"diner","note":"Saus met veel groente; parmezaan er pas op het einde over.","items":[["geh",150],["pasw",80],["tomblik",200,"vast"],["ui",50,"vast"],["wortel",80,"vast"],["champ",100,"vast"],["parm",10]]},
+ {"id":"curry","n":"Garnalencurry met kokos light","slot":"diner","note":"Ui en spinazie aanstoven, tomaat en kokosmelk erbij, garnalen op het einde 3 min meegaren.","items":[["garnaal",150],["kokos",100],["rij",70],["spi",100,"vast"],["ui",50,"vast"],["tomblik",100,"vast"]]},
+ {"id":"linzen","n":"Linzen-kikkererwtencurry met yoghurt","slot":"diner","note":"Vegetarisch. Rode linzen 15 min meekoken in de tomatensaus, yoghurt erbij bij het serveren.","items":[["linz",70],["krieken",120],["yog",150],["tomblik",200,"vast"],["ui",50,"vast"],["spi",100,"vast"]]},
+ {"id":"wrap","n":"Kipwrap met hüttenkäse","slot":"lunch","note":"Kip vooraf grillen in batch voor meerdere dagen.","items":[["kip",120],["wra",60],["hut",75],["sla",30,"vast"],["tom",80,"vast"],["pap",50,"vast"]]},
+ {"id":"cous","n":"Couscoussalade met kip en feta","slot":"lunch","note":"Couscous wellen in heet water, koud mengen met de rest. Goed voor meal prep.","items":[["kip",120],["cous",60],["feta",40],["tom",100,"vast"],["courg",80,"vast"]]},
+ {"id":"oats","n":"Proteïne-oats met rood fruit","slot":"ontbijt","note":"Havermout koken in de melk, van het vuur halen en dan pas de whey erdoor roeren.","items":[["hav",60],["whey",30],["melk",150],["ijs",100,"vast"],["chia",10,"vast"]]},
+ {"id":"omelet","n":"Omelet met champignons en volkorenbrood","slot":"ontbijt","note":"Ook lekker met een handje spinazie.","items":[["ei",165],["champ",100,"vast"],["spi",50,"vast"],["bro",70],["kaas",20,"vast"]]},
+ {"id":"skyr","n":"Skyrbowl met rood fruit","slot":"snack","note":"Snel na de training of als avondsnack.","items":[["skyr",250],["ijs",100,"vast"],["hav",20],["honing",10]]}
+]}

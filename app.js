@@ -13,7 +13,14 @@ const BASE={
   ban:["Banaan",89,1.1,20,.3,2.6,120],app:["Appel",52,.3,12,.2,2.4,150],bes:["Blauwe bessen",57,.7,12,.3,2.4],
   brc:["Broccoli",34,2.8,4,.4,2.6],spi:["Spinazie",23,2.9,1.4,.4,2.2],pap:["Paprika",26,1,5,.3,2],tom:["Tomaat",18,.9,3,.2,1.2],
   bonen:["Kidneybonen (blik)",95,7,13,.5,6],avo:["Avocado",160,2,2,15,6.7],oli:["Olijfolie",884,0,0,100,0,10],
-  pin:["Pindakaas",620,25,13,50,6,15],noot:["Amandelen",600,21,9,52,12,25],honing:["Honing",304,.3,82,0,0,10]
+  pin:["Pindakaas",620,25,13,50,6,15],noot:["Amandelen",600,21,9,52,12,25],honing:["Honing",304,.3,82,0,0,10],
+  kalkoen:["Kalkoenfilet (rauw)",105,24,0,1,0],kabel:["Kabeljauw (rauw)",80,18,0,.7,0],garnaal:["Garnalen",80,18,0,1,0],tofu:["Tofu naturel",125,13,1.5,7.5,1],
+  feta:["Feta light",200,25,1,11,0],parm:["Parmezaan",400,35,0,28,0,10],mozz:["Mozzarella light",165,20,1,9,0],
+  cous:["Couscous (droog)",360,12,72,1.5,5],pasw:["Pasta (droog)",355,12,72,1.5,3],quin:["Quinoa (droog)",370,14,64,6,7],linz:["Rode linzen (droog)",330,24,50,1.5,11],
+  krieken:["Kikkererwten (blik)",120,7,16,2.5,6],mais:["Maïs (blik)",80,2.5,15,1.2,2.5],
+  ui:["Ui",40,1.2,8,.1,1.7],wortel:["Wortel",36,.8,7,.2,2.8],champ:["Champignons",22,3,1,.3,1.2],courg:["Courgette",17,1.2,2.5,.3,1],sla:["Sla / rucola",20,2,1.5,.4,1.5],
+  tomblik:["Tomatenblokjes (blik)",25,1.2,4,.2,1],kokos:["Kokosmelk light",75,.7,2.5,7,0],pesto:["Pesto",450,5,5,45,1,15],
+  ijs:["Diepvries rood fruit",45,1,8,.3,3],chia:["Chiazaad",490,17,8,31,34,10]
 };
 
 /* ---------- opslag ---------- */
@@ -66,7 +73,7 @@ const slotTarget=(t,slot)=>t.kcal*SLOTS.find(s=>s[0]===slot)[2];
 const slotMacros=(t,slot)=>{const f=SLOTS.find(s=>s[0]===slot)[2];return{kcal:t.kcal*f,P:t.P*f,C:t.C*f,F:t.F*f}};
 // Schaalt een recept naar een doel. target = kcal (getal) of {kcal,P,C,F}.
 // Per macro: eiwitbronnen op eiwit, koolhydraatbronnen op koolhydraten, vetbronnen op vet. "Vast" blijft gelijk.
-const grp=id=>{const f=food(id),k=f.kcal||1;return f.P*4>=k*0.4?"P":f.F*9>=k*0.5?"F":"C"};
+const grp=id=>{const f=food(id),k=f.kcal||1;return f.P*4>=k*0.35?"P":f.F*9>=k*0.5?"F":"C"};
 function scaled(r,target){
   const items=r.items.map(([id,g,ro])=>({id,g,ro,grp:ro==="vast"?null:grp(id)}));
   const rnd=g=>g>=20?Math.round(g/5)*5:Math.max(1,Math.round(g));
@@ -198,15 +205,16 @@ function vToday(){
 
 function vRecipes(){
   const d=day(todayIso()),T=dayTarget(d.train);
-  let h=`<div class="head"><h2>Recepten</h2><button class="btn sm" data-act="newrec">Nieuw recept</button></div><p class="hint">Groene hoeveelheden zijn aangepast aan je doel van vandaag (${d.train?"trainingsdag":"rustdag"}, ${fmt(T.kcal)} kcal). Rijst en pasta schalen op koolhydraten, vlees en vis op eiwit, olie en noten op vet. Groente blijft vast.</p>`;
+  let h=`<div class="head"><h2>Recepten</h2><div class="row"><button class="btn ghost sm" data-act="packs">AI-recepten ophalen</button><button class="btn sm" data-act="newrec">Nieuw recept</button></div></div><p class="hint">Groene hoeveelheden zijn aangepast aan je doel van vandaag (${d.train?"trainingsdag":"rustdag"}, ${fmt(T.kcal)} kcal). Rijst en pasta schalen op koolhydraten, vlees en vis op eiwit, olie en noten op vet. Groente blijft vast.</p>`;
   if(!D.recipes.length)h+=`<div class="card"><p class="hint">Nog geen recepten. Maak er een met "Nieuw recept": kies ingrediënten en een maaltijd, de app schaalt de rest mee.</p></div>`;
   SLOTS.forEach(([id,name])=>{const list=D.recipes.filter(r=>r.slot===id);if(!list.length)return;
     h+=`<div class="card"><div class="label">${name} · ${fmt(slotTarget(T,id))} kcal</div>`;
     list.forEach(r=>{const sc=scaled(r,slotMacros(T,id));
-      h+=`<div class="rec"><div class="row between"><b>${esc(r.n)}</b><button class="linkbtn" data-act="editrec" data-k="${r.id}">Bewerken</button></div>${ingList(sc)}<div class="row between"><span class="hint num">${fmt(sc.tot.kcal)} kcal · E${fmt(sc.tot.P)} K${fmt(sc.tot.C)} V${fmt(sc.tot.F)}</span><button class="btn sm" data-act="logrec" data-k="${r.id}">Log vandaag</button></div></div>`});
+      h+=`<div class="rec"><div class="row between"><b>${esc(r.n)}${aiTag(r)}</b><button class="linkbtn" data-act="editrec" data-k="${r.id}">Bewerken</button></div>${ingList(sc)}<div class="row between"><span class="hint num">${fmt(sc.tot.kcal)} kcal · E${fmt(sc.tot.P)} K${fmt(sc.tot.C)} V${fmt(sc.tot.F)}</span><button class="btn sm" data-act="logrec" data-k="${r.id}">Log vandaag</button></div></div>`});
     h+=`</div>`});
   return h;
 }
+const aiTag=r=>r.ai?` <span class="tag ai">AI-voorstel</span>`:"";
 const ingList=sc=>`<ul class="ing">${sc.items.map(i=>`<li><span>${esc(food(i.id).n)}</span><span class="g ${i.ro!=="vast"?"sc":""}">${fmt(i.g)} g</span></li>`).join("")}</ul>`;
 
 function vProgress(){
@@ -327,6 +335,13 @@ function renderSheet(){
       <div class="prev" id="gprev">${prev(n)}</div>
       <button class="btn full" data-act="addfood">${forRec?"Toevoegen aan recept":"Toevoegen aan "+mealName}</button>`;
   }
+  if(s.type==="packs"){
+    const have=new Set(D.recipes.map(r=>r.pack).filter(Boolean));
+    h=`${head("AI-recepten ophalen")}<p class="hint">Recepten die Claude voor je maakte. Ze krijgen het label AI-voorstel en schalen mee zoals je eigen recepten. Controleer ze even: het zijn voorstellen, geen voedingsadvies op maat.</p>
+      ${s.err?`<div class="banner warn">Ophalen lukt niet. Ben je online?</div>`:!s.list?`<p class="hint">Laden…</p>`:s.list.map(pk=>{const done=pk.recipes.every(r=>D.recipes.some(x=>x.id===pk.id+"-"+r.id));
+        return`<div class="rec"><div class="row between"><b>${esc(pk.name)}</b><span class="hint">${short(pk.date)}</span></div><p class="hint">${esc(pk.description||"")}</p><ul class="ing">${pk.recipes.map(r=>`<li><span>${esc(r.n)}</span><span class="hint">${SLOTS.find(z=>z[0]===r.slot)[1].toLowerCase()}</span></li>`).join("")}</ul>
+        ${done?`<span class="tag ok" style="align-self:flex-start">al toegevoegd</span>`:`<button class="btn sm" data-act="importpack" data-k="${esc(pk.id)}" style="align-self:flex-start">Toevoegen (${pk.recipes.length})</button>`}</div>`}).join("")||`<p class="hint">Nog geen pakketten.</p>`}`;
+  }
   if(s.type==="plan"){
     const all=habits(S.date),res=suggest(S.date,s.habits),L=res.left;
     h=`${head("Voorstel rest van de dag")}
@@ -337,7 +352,7 @@ function renderSheet(){
       ${!D.recipes.length?`<div class="banner warn">Je hebt nog geen recepten. Maak er een paar bij Recepten, dan kan de app een voorstel doen.</div>`
         :!res.combos.length?`<div class="banner ok">${L.kcal<150?"Je zit zo goed als op je doel voor vandaag.":"Alle maaltijden zijn al ingevuld."}</div>`
         :res.combos.map((x,i)=>`<div class="rec"><div class="row between"><b>${i===0?"Beste match":"Optie "+(i+1)}</b><span class="hint num">${fmt(x.tot.kcal)} kcal · E${fmt(x.tot.P)} K${fmt(x.tot.C)} V${fmt(x.tot.F)}</span></div>
-          ${x.c.map(y=>`<div><span class="label">${SLOTS.find(z=>z[0]===y.slot)[1]}</span> · <b>${esc(y.r.n)}</b>${ingList(y.sc)}</div>`).join("")}
+          ${x.c.map(y=>`<div><span class="label">${SLOTS.find(z=>z[0]===y.slot)[1]}</span> · <b>${esc(y.r.n)}</b>${aiTag(y.r)}${y.r.note?`<p class="hint">${esc(y.r.note)}</p>`:""}${ingList(y.sc)}</div>`).join("")}
           <button class="btn sm" data-act="planok" data-k="${i}" style="align-self:flex-start">Dit plan nemen</button></div>`).join("")}
       <p class="hint">"Dit plan nemen" logt de gewoontes en de gerechten meteen. Eet je toch iets anders, verwijder het dan gewoon.</p>`;
   }
@@ -356,6 +371,21 @@ function renderSheet(){
   if(s.type==="scan"&&"BarcodeDetector" in window)startCam();
 }
 const prev=n=>`<div><b class="num">${fmt(n.kcal)}</b><small>kcal</small></div><div><b class="num">${fmt(n.P)}</b><small>eiwit</small></div><div><b class="num">${fmt(n.C)}</b><small>koolh.</small></div><div><b class="num">${fmt(n.F)}</b><small>vet</small></div>`;
+
+/* ---------- AI-receptpakketten ---------- */
+async function loadPacks(){
+  try{const idx=await(await fetch("recepten/index.json",{cache:"no-store"})).json();
+    const list=[];for(const f of idx.packs){try{list.push(await(await fetch("recepten/"+f,{cache:"no-store"})).json())}catch(e){}}
+    if(S.sheet?.type==="packs"){S.sheet.list=list.sort((a,b)=>b.date.localeCompare(a.date));renderSheet()}}
+  catch(e){if(S.sheet?.type==="packs"){S.sheet.err=true;renderSheet()}}
+}
+function importPack(id){
+  const pk=S.sheet.list.find(p=>p.id===id);let n=0;
+  pk.recipes.forEach(r=>{const rid=pk.id+"-"+r.id;if(D.recipes.some(x=>x.id===rid))return;
+    const items=r.items.filter(i=>BASE[i[0]]).map(([k,g,ro])=>["b:"+k,g,ro||role("b:"+k)]);
+    if(items.length){D.recipes.push({id:rid,n:r.n,slot:r.slot,items,ai:true,note:r.note||"",pack:pk.id});n++}});
+  save();toast(`${n} AI-recepten toegevoegd`);render();
+}
 
 /* ---------- camera ---------- */
 let stream=null,scanTimer=null;
@@ -402,13 +432,15 @@ document.addEventListener("click",async e=>{
       if(s.forRec){S.draft.items.push([s.id,g,role(s.id)]);save();openSheet({type:"recipe"});return}
       const f=food(s.id);day(S.date).entries.push({id:uid(),meal:s.meal,name:f.n,food:s.id,g,manual:!!f.manual,...nutr(s.id,g)});save();closeSheet();toast(`${f.n} toegevoegd`);break}
     case"checked":{const f=D.foods[k];if(f){f.manual=false;f.src=f.src.replace(" · niet gecontroleerd","")+" · gecontroleerd";save();toast("Gemarkeerd als gecontroleerd")}if(S.sheet)renderSheet();break}
+    case"packs":openSheet({type:"packs",list:null});loadPacks();return;
+    case"importpack":importPack(k);return;
     case"newrec":S.draft={id:uid(),n:"",slot:"diner",items:[],isNew:true};S.confirmDel=false;openSheet({type:"recipe"});return;
     case"editrec":{const r=D.recipes.find(x=>x.id===k);S.draft=JSON.parse(JSON.stringify(r));S.confirmDel=false;openSheet({type:"recipe"});return}
     case"addi":openSheet({type:"add",forRec:true});return;
     case"rmi":S.draft.items.splice(+k,1);renderSheet();return;
     case"role":{const it=S.draft.items[+k];it[2]=it[2]==="vast"?"schaal":"vast";renderSheet();return}
     case"saverec":{const r=S.draft;if(!r.n.trim()||!r.items.length){toast("Geef een naam en minstens één ingrediënt");return}
-      const clean={id:r.id,n:r.n.trim(),slot:r.slot,items:r.items};const i=D.recipes.findIndex(x=>x.id===r.id);if(i>=0)D.recipes[i]=clean;else D.recipes.push(clean);save();closeSheet();toast("Recept opgeslagen");break}
+      const clean={id:r.id,n:r.n.trim(),slot:r.slot,items:r.items,ai:r.ai,note:r.note,pack:r.pack};const i=D.recipes.findIndex(x=>x.id===r.id);if(i>=0)D.recipes[i]=clean;else D.recipes.push(clean);save();closeSheet();toast("Recept opgeslagen");break}
     case"delrec":if(!S.confirmDel){S.confirmDel=true;renderSheet();return}D.recipes=D.recipes.filter(x=>x.id!==S.draft.id);save();closeSheet();toast("Recept verwijderd");break;
     case"logrec":{const r=D.recipes.find(x=>x.id===k),dd=S.sheet?.meal?S.date:todayIso(),d=day(dd),sc=scaled(r,slotMacros(dayTarget(d.train),S.sheet?.meal||r.slot));
       d.entries.push({id:uid(),meal:S.sheet?.meal||r.slot,name:r.n,recipe:r.id,items:sc.items,...sc.tot});save();closeSheet();toast(`${r.n} gelogd`);break}
