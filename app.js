@@ -52,7 +52,7 @@ function food(id){
 }
 const nutr=(id,g)=>{const f=food(id);return{kcal:f.kcal*g/100,P:f.P*g/100,C:f.C*g/100,F:f.F*g/100,fib:(f.fib||0)*g/100}};
 const sum=l=>l.reduce((t,x)=>({kcal:t.kcal+x.kcal,P:t.P+x.P,C:t.C+x.C,F:t.F+x.F,fib:t.fib+(x.fib||0)}),{kcal:0,P:0,C:0,F:0,fib:0});
-const role=id=>{const f=food(id);return(f.P*4>=f.kcal*0.4||f.kcal<45)?"vast":"schaal"};
+const role=id=>food(id).kcal<45?"vast":"schaal";
 function remember(id){D.recent=[id,...D.recent.filter(x=>x!==id)].slice(0,25)}
 
 /* ---------- doelen ---------- */
@@ -63,13 +63,23 @@ function dayTarget(train){
   return{kcal:b.kcal+dC*4,P:b.P,C:b.C+dC,F:b.F,dC};
 }
 const slotTarget=(t,slot)=>t.kcal*SLOTS.find(s=>s[0]===slot)[2];
-function scaled(r,target,lowFat){
-  const items=r.items.map(([id,g,ro])=>{const f=food(id);return{id,g,ro:lowFat&&ro!=="vast"&&f.F*9>f.kcal*0.5?"vast":ro}});
-  const fixed=sum(items.filter(i=>i.ro==="vast").map(i=>nutr(i.id,i.g))).kcal;
-  const flex=sum(items.filter(i=>i.ro!=="vast").map(i=>nutr(i.id,i.g))).kcal;
-  const s=flex?Math.min(2.5,Math.max(0.4,(target-fixed)/flex)):1;
+const slotMacros=(t,slot)=>{const f=SLOTS.find(s=>s[0]===slot)[2];return{kcal:t.kcal*f,P:t.P*f,C:t.C*f,F:t.F*f}};
+// Schaalt een recept naar een doel. target = kcal (getal) of {kcal,P,C,F}.
+// Per macro: eiwitbronnen op eiwit, koolhydraatbronnen op koolhydraten, vetbronnen op vet. "Vast" blijft gelijk.
+const grp=id=>{const f=food(id),k=f.kcal||1;return f.P*4>=k*0.4?"P":f.F*9>=k*0.5?"F":"C"};
+function scaled(r,target){
+  const items=r.items.map(([id,g,ro])=>({id,g,ro,grp:ro==="vast"?null:grp(id)}));
   const rnd=g=>g>=20?Math.round(g/5)*5:Math.max(1,Math.round(g));
-  items.forEach(i=>{if(i.ro!=="vast")i.g=rnd(i.g*s)});
+  const fixed=sum(items.filter(i=>!i.grp).map(i=>nutr(i.id,i.g)));
+  if(typeof target==="number"){const flex=sum(items.filter(i=>i.grp).map(i=>nutr(i.id,i.g))).kcal,s=flex?Math.min(2.5,Math.max(0.4,(target-fixed.kcal)/flex)):1;items.forEach(i=>{if(i.grp)i.g=rnd(i.g*s)})}
+  else{
+    const G=["P","C","F"].filter(x=>items.some(i=>i.grp===x)),v={},sc={};
+    G.forEach(x=>{const n=sum(items.filter(i=>i.grp===x).map(i=>nutr(i.id,i.g)));v[x]=[n.P*4,n.C*4,n.F*9];sc[x]=1});
+    const t=[(target.P-fixed.P)*4,(target.C-fixed.C)*4,(target.F-fixed.F)*9];
+    for(let it=0;it<40;it++)G.forEach(x=>{const res=t.map((tv,j)=>tv-G.reduce((a,y)=>a+(y===x?0:sc[y]*v[y][j]),0)),vv=v[x];
+      const den=vv.reduce((a,b)=>a+b*b,0);if(den)sc[x]=Math.min(3,Math.max(0.3,vv.reduce((a,b,j)=>a+b*res[j],0)/den))});
+    items.forEach(i=>{if(i.grp)i.g=rnd(i.g*sc[i.grp])});
+  }
   return{items,tot:sum(items.map(i=>nutr(i.id,i.g)))};
 }
 /* ---------- gewoontes en dagvoorstel ---------- */
@@ -94,7 +104,7 @@ function suggest(date,habitIds){
   if(left.kcal<150||!open.length)return{left,hs,open,combos:[]};
   const shareSum=open.reduce((a,s)=>a+s[2],0);
   const opts=open.map(([id,,sh])=>{const kc=left.kcal*sh/shareSum;let rs=D.recipes.filter(r=>r.slot===id);if(!rs.length&&id==="diner")rs=D.recipes.filter(r=>r.slot!=="snack");
-    const lowF=left.F<left.kcal*0.2/9,o=rs.map(r=>({slot:id,r,sc:scaled(r,kc,lowF)}));if(id==="snack")o.push(null);return o});
+    const fr=sh/shareSum,tg={kcal:kc,P:Math.max(0,left.P)*fr,C:Math.max(0,left.C)*fr,F:Math.max(0,left.F)*fr},o=rs.map(r=>({slot:id,r,sc:scaled(r,tg)}));if(id==="snack")o.push(null);return o});
   let combos=[[]];opts.forEach(o=>{if(!o.length)return;const n=[];combos.forEach(c=>o.forEach(x=>n.push([...c,x])));combos=n.slice(0,4000)});
   const score=c=>{const t=sum(c.filter(Boolean).map(x=>x.sc.tot)),dev=(a,b,w)=>w*Math.pow((a-b)/Math.max(b,20),2);
     const overF=Math.max(0,t.F-left.F);return dev(t.kcal,left.kcal,3)+dev(t.P,left.P,2)+dev(t.C,left.C,1)+dev(t.F,Math.max(left.F,5),1)+overF*overF/40+(t.P<left.P*0.8?1:0)};
@@ -188,11 +198,11 @@ function vToday(){
 
 function vRecipes(){
   const d=day(todayIso()),T=dayTarget(d.train);
-  let h=`<div class="head"><h2>Recepten</h2><button class="btn sm" data-act="newrec">Nieuw recept</button></div><p class="hint">Groene hoeveelheden zijn aangepast aan je doel van vandaag (${d.train?"trainingsdag":"rustdag"}, ${fmt(T.kcal)} kcal). Eiwitbronnen en groente blijven vast.</p>`;
+  let h=`<div class="head"><h2>Recepten</h2><button class="btn sm" data-act="newrec">Nieuw recept</button></div><p class="hint">Groene hoeveelheden zijn aangepast aan je doel van vandaag (${d.train?"trainingsdag":"rustdag"}, ${fmt(T.kcal)} kcal). Rijst en pasta schalen op koolhydraten, vlees en vis op eiwit, olie en noten op vet. Groente blijft vast.</p>`;
   if(!D.recipes.length)h+=`<div class="card"><p class="hint">Nog geen recepten. Maak er een met "Nieuw recept": kies ingrediënten en een maaltijd, de app schaalt de rest mee.</p></div>`;
   SLOTS.forEach(([id,name])=>{const list=D.recipes.filter(r=>r.slot===id);if(!list.length)return;
     h+=`<div class="card"><div class="label">${name} · ${fmt(slotTarget(T,id))} kcal</div>`;
-    list.forEach(r=>{const sc=scaled(r,slotTarget(T,id));
+    list.forEach(r=>{const sc=scaled(r,slotMacros(T,id));
       h+=`<div class="rec"><div class="row between"><b>${esc(r.n)}</b><button class="linkbtn" data-act="editrec" data-k="${r.id}">Bewerken</button></div>${ingList(sc)}<div class="row between"><span class="hint num">${fmt(sc.tot.kcal)} kcal · E${fmt(sc.tot.P)} K${fmt(sc.tot.C)} V${fmt(sc.tot.F)}</span><button class="btn sm" data-act="logrec" data-k="${r.id}">Log vandaag</button></div></div>`});
     h+=`</div>`});
   return h;
@@ -289,7 +299,7 @@ function renderSheet(){
     h=`${head(forRec?"Ingrediënt toevoegen":"Toevoegen aan "+mealName)}
       <form class="row" id="sform"><input class="field" id="q" placeholder="Zoek product of merk" value="${esc(S.q)}" autocomplete="off" style="flex:1;width:auto"><button class="btn">Zoek</button></form>
       <div class="row"><button class="btn ghost sm" data-act="scan" data-k="${s.meal||""}">Barcode scannen</button><button class="btn ghost sm" data-act="manual">Zelf invoeren</button></div>
-      ${rec.length?`<div class="label">Jouw recepten</div><div class="list">${rec.map(r=>{const sc=scaled(r,slotTarget(dayTarget(day(S.date).train),s.meal));return`<button data-act="logrec" data-k="${r.id}"><span>${esc(r.n)}</span><small class="num">${fmt(sc.tot.kcal)} kcal</small></button>`}).join("")}</div>`:""}
+      ${rec.length?`<div class="label">Jouw recepten</div><div class="list">${rec.map(r=>{const sc=scaled(r,slotMacros(dayTarget(day(S.date).train),s.meal));return`<button data-act="logrec" data-k="${r.id}"><span>${esc(r.n)}</span><small class="num">${fmt(sc.tot.kcal)} kcal</small></button>`}).join("")}</div>`:""}
       ${!q&&D.recent.length?`<div class="label">Recent</div><div class="list">${D.recent.map(item).join("")}</div>`:""}
       ${q?`<div class="list">${[...own,...base].map(item).join("")}</div>`:""}
       ${S.busy?`<p class="hint">Zoeken in Open Food Facts…</p>`:S.results?`<div class="label">Open Food Facts</div><div class="list">${S.results.map(f=>`<button data-act="pickoff" data-k="${esc(f.id)}"><span>${esc(f.n)}<br><small>Open Food Facts</small></span><small class="num">${fmt(f.kcal)} kcal</small></button>`).join("")||`<p class="hint">Niets gevonden. Probeer een andere zoekterm of voer het zelf in.</p>`}</div>`:q?`<p class="hint">Druk op Zoek om ook merkproducten te zoeken.</p>`:""}`;
@@ -339,7 +349,7 @@ function renderSheet(){
       <div class="label">Ingrediënten · basishoeveelheid</div>
       ${r.items.map(([id,g,ro],i)=>`<div class="row" style="flex-wrap:nowrap"><span style="flex:1;min-width:0">${esc(food(id).n)}</span><input class="field num" style="width:76px" type="number" data-ri="${i}" value="${g}" aria-label="Gram"><button class="btn ghost sm" data-act="role" data-k="${i}" title="Vast of meeschalen">${ro==="vast"?"vast":"schaalt"}</button><button class="x" data-act="rmi" data-k="${i}" aria-label="Verwijder">×</button></div>`).join("")||`<p class="hint">Nog geen ingrediënten.</p>`}
       <button class="btn ghost" data-act="addi">+ Ingrediënt</button>
-      <p class="hint num">Basis: ${fmt(tot.kcal)} kcal · E${fmt(tot.P)} K${fmt(tot.C)} V${fmt(tot.F)}. "Vast" blijft gelijk, "schaalt" past zich aan je doel aan.</p>
+      <p class="hint num">Basis: ${fmt(tot.kcal)} kcal · E${fmt(tot.P)} K${fmt(tot.C)} V${fmt(tot.F)}. "Vast" blijft gelijk. "Schaalt" past zich aan: eiwitbronnen op eiwit, koolhydraatbronnen op koolhydraten, vetbronnen op vet.</p>
       <button class="btn full" data-act="saverec">Recept opslaan</button>${r.isNew?"":`<button class="btn ghost full" data-act="delrec" style="color:var(--crit)">${S.confirmDel?"Zeker? Tik nog eens om te verwijderen":"Recept verwijderen"}</button>`}`;
   }
   root.innerHTML=`<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true">${h}</div>`;
@@ -400,7 +410,7 @@ document.addEventListener("click",async e=>{
     case"saverec":{const r=S.draft;if(!r.n.trim()||!r.items.length){toast("Geef een naam en minstens één ingrediënt");return}
       const clean={id:r.id,n:r.n.trim(),slot:r.slot,items:r.items};const i=D.recipes.findIndex(x=>x.id===r.id);if(i>=0)D.recipes[i]=clean;else D.recipes.push(clean);save();closeSheet();toast("Recept opgeslagen");break}
     case"delrec":if(!S.confirmDel){S.confirmDel=true;renderSheet();return}D.recipes=D.recipes.filter(x=>x.id!==S.draft.id);save();closeSheet();toast("Recept verwijderd");break;
-    case"logrec":{const r=D.recipes.find(x=>x.id===k),dd=S.sheet?.meal?S.date:todayIso(),d=day(dd),sc=scaled(r,slotTarget(dayTarget(d.train),r.slot));
+    case"logrec":{const r=D.recipes.find(x=>x.id===k),dd=S.sheet?.meal?S.date:todayIso(),d=day(dd),sc=scaled(r,slotMacros(dayTarget(d.train),S.sheet?.meal||r.slot));
       d.entries.push({id:uid(),meal:S.sheet?.meal||r.slot,name:r.n,recipe:r.id,items:sc.items,...sc.tot});save();closeSheet();toast(`${r.n} gelogd`);break}
     case"plan":openSheet({type:"plan",habits:new Set(habits(S.date).map(x=>x.id))});return;
     case"planok":{const s=S.sheet,res=suggest(S.date,s.habits),x=res.combos[+k],d=day(S.date);
@@ -459,6 +469,8 @@ document.addEventListener("submit",async e=>{
   if(t.id==="tform"){const v=id=>Math.round(+$("#t-"+id).value||0);if(setTarget({kcal:v("kcal"),P:v("P"),C:v("C"),F:v("F")},"handmatig")){D.profile.setup=true;save()}render()}
 });
 
+/* migratie: eiwitbronnen die vroeger standaard "vast" stonden, schalen nu mee op eiwit */
+if(D.v<2){D.recipes.forEach(r=>r.items.forEach(i=>{const f=food(i[0]);if(i[2]==="vast"&&f.kcal>=45)i[2]="schaal"}));D.v=2;save()}
 /* diet break automatisch beëindigen */
 if(D.dietBreak&&D.dietBreak.until<=todayIso())endBreak();
 render();
