@@ -63,14 +63,44 @@ function dayTarget(train){
   return{kcal:b.kcal+dC*4,P:b.P,C:b.C+dC,F:b.F,dC};
 }
 const slotTarget=(t,slot)=>t.kcal*SLOTS.find(s=>s[0]===slot)[2];
-function scaled(r,target){
-  const items=r.items.map(([id,g,ro])=>({id,g,ro}));
+function scaled(r,target,lowFat){
+  const items=r.items.map(([id,g,ro])=>{const f=food(id);return{id,g,ro:lowFat&&ro!=="vast"&&f.F*9>f.kcal*0.5?"vast":ro}});
   const fixed=sum(items.filter(i=>i.ro==="vast").map(i=>nutr(i.id,i.g))).kcal;
   const flex=sum(items.filter(i=>i.ro!=="vast").map(i=>nutr(i.id,i.g))).kcal;
   const s=flex?Math.min(2.5,Math.max(0.4,(target-fixed)/flex)):1;
   const rnd=g=>g>=20?Math.round(g/5)*5:Math.max(1,Math.round(g));
   items.forEach(i=>{if(i.ro!=="vast")i.g=rnd(i.g*s)});
   return{items,tot:sum(items.map(i=>nutr(i.id,i.g)))};
+}
+/* ---------- gewoontes en dagvoorstel ---------- */
+const ekey=e=>e.recipe?"r:"+e.recipe:e.food?"f:"+e.food:null;
+function habits(date){
+  const days=[];for(let i=1;i<=14;i++){const d=D.days[addDays(date,-i)];if(d&&d.entries.length)days.push(d)}
+  if(days.length<4)return[];
+  const m={};
+  days.forEach(d=>{const seen=new Set();d.entries.forEach(e=>{const k=ekey(e);if(!k)return;const id=e.meal+"|"+k;if(seen.has(id))return;seen.add(id);(m[id]=m[id]||{meal:e.meal,k,list:[]}).list.push(e)})});
+  const today=new Set((D.days[date]?.entries||[]).map(ekey));
+  return Object.values(m).filter(h=>h.list.length>=Math.max(3,days.length*0.5)&&!today.has(h.k)).map(h=>{
+    const l=h.list.slice().sort((a,b)=>a.kcal-b.kcal),med=l[Math.floor(l.length/2)];
+    return{id:h.meal+"|"+h.k,meal:h.meal,k:h.k,name:med.name,share:Math.round(h.list.length/days.length*100),e:med};
+  }).sort((a,b)=>b.share-a.share).slice(0,4);
+}
+function suggest(date,habitIds){
+  const d=day(date),T=dayTarget(d.train),eaten=sum(d.entries);
+  const hs=habits(date).filter(h=>habitIds.has(h.id)),hsum=sum(hs.map(h=>h.e));
+  const left={kcal:T.kcal-eaten.kcal-hsum.kcal,P:T.P-eaten.P-hsum.P,C:T.C-eaten.C-hsum.C,F:T.F-eaten.F-hsum.F};
+  const filled=new Set([...d.entries.map(e=>e.meal),...hs.map(h=>h.meal)]);
+  const open=SLOTS.filter(([id])=>!filled.has(id)&&(id==="diner"||id==="snack"||D.recipes.some(r=>r.slot===id)));
+  if(left.kcal<150||!open.length)return{left,hs,open,combos:[]};
+  const shareSum=open.reduce((a,s)=>a+s[2],0);
+  const opts=open.map(([id,,sh])=>{const kc=left.kcal*sh/shareSum;let rs=D.recipes.filter(r=>r.slot===id);if(!rs.length&&id==="diner")rs=D.recipes.filter(r=>r.slot!=="snack");
+    const lowF=left.F<left.kcal*0.2/9,o=rs.map(r=>({slot:id,r,sc:scaled(r,kc,lowF)}));if(id==="snack")o.push(null);return o});
+  let combos=[[]];opts.forEach(o=>{if(!o.length)return;const n=[];combos.forEach(c=>o.forEach(x=>n.push([...c,x])));combos=n.slice(0,4000)});
+  const score=c=>{const t=sum(c.filter(Boolean).map(x=>x.sc.tot)),dev=(a,b,w)=>w*Math.pow((a-b)/Math.max(b,20),2);
+    const overF=Math.max(0,t.F-left.F);return dev(t.kcal,left.kcal,3)+dev(t.P,left.P,2)+dev(t.C,left.C,1)+dev(t.F,Math.max(left.F,5),1)+overF*overF/40+(t.P<left.P*0.8?1:0)};
+  combos=combos.filter(c=>c.some(Boolean)).map(c=>({c:c.filter(Boolean),tot:sum(c.filter(Boolean).map(x=>x.sc.tot)),s:score(c)})).sort((a,b)=>a.s-b.s);
+  const seen=new Set(),best=[];for(const x of combos){const key=x.c.map(y=>y.r.id).join();if(seen.has(key))continue;seen.add(key);best.push(x);if(best.length===3)break}
+  return{left,hs,open,combos:best};
 }
 const lbm=w=>D.profile.bf?w*(1-D.profile.bf/100):null;
 function bmrOf(w){const p=D.profile;
@@ -144,6 +174,7 @@ function vToday(){
   h+=D.dietBreak?`<div class="chip"><span><b>Diet break</b> · tot ${short(D.dietBreak.until)}, op onderhoud</span></div>`
     :`<div class="chip"><span><b>${d.train?"Trainingsdag":"Rustdag"}</b> · <span class="num">${T.dC>=0?"+":"−"}${Math.abs(T.dC)}</span> g koolhydraten</span><button class="linkbtn" data-act="train">${d.train?"Toch rustdag":"Toch getraind"}</button></div>`;
   h+=`<div class="card today">${ring(t.kcal,T.kcal)}<div class="macros">${bar("Eiwit",t.P,T.P,"var(--prot)")}${bar("Koolhydraten",t.C,T.C,"var(--carb)")}${bar("Vet",t.F,T.F,"var(--fat)")}<p class="hint num">${fmt(t.kcal)} van ${fmt(T.kcal)} kcal · vezels ${fmt(t.fib)} g</p></div></div>`;
+  if(isToday&&t.kcal<T.kcal-150)h+=`<button class="btn ghost full" data-act="plan">Voorstel rest van de dag</button>`;
   if(isToday&&!D.weights[S.date])h+=`<form class="card" id="wform"><div class="label">Gewicht vandaag</div><div class="row"><input class="field num" id="w" inputmode="decimal" placeholder="bv. 84,6" style="flex:1;width:auto" aria-label="Gewicht in kg"><button class="btn">Opslaan</button></div></form>`;
   SLOTS.forEach(([id,name])=>{
     const en=d.entries.filter(e=>e.meal===id),mk=sum(en).kcal;
@@ -286,6 +317,20 @@ function renderSheet(){
       <div class="prev" id="gprev">${prev(n)}</div>
       <button class="btn full" data-act="addfood">${forRec?"Toevoegen aan recept":"Toevoegen aan "+mealName}</button>`;
   }
+  if(s.type==="plan"){
+    const all=habits(S.date),res=suggest(S.date,s.habits),L=res.left;
+    h=`${head("Voorstel rest van de dag")}
+      ${all.length?`<div class="label">Je vaste gewoontes, nog niet gelogd</div>${all.map(x=>`<label class="row" style="font-size:14px;flex-wrap:nowrap"><input type="checkbox" data-habit="${esc(x.id)}" ${s.habits.has(x.id)?"checked":""}><span style="flex:1">${esc(x.name)} <small class="hint">· ${SLOTS.find(z=>z[0]===x.meal)[1].toLowerCase()}, ${x.share}% van de dagen</small></span><span class="hint num">${fmt(x.e.kcal)} kcal</span></label>`).join("")}<p class="hint">Aangevinkt = de app rekent ze al mee.</p>`:""}
+      <div class="label">Nog over${s.habits.size?" na je gewoontes":""}</div>
+      <div class="prev">${prev(L)}</div>
+      ${L.F<10?`<p class="hint">Weinig vet over, dus de app kiest magere opties.</p>`:""}
+      ${!D.recipes.length?`<div class="banner warn">Je hebt nog geen recepten. Maak er een paar bij Recepten, dan kan de app een voorstel doen.</div>`
+        :!res.combos.length?`<div class="banner ok">${L.kcal<150?"Je zit zo goed als op je doel voor vandaag.":"Alle maaltijden zijn al ingevuld."}</div>`
+        :res.combos.map((x,i)=>`<div class="rec"><div class="row between"><b>${i===0?"Beste match":"Optie "+(i+1)}</b><span class="hint num">${fmt(x.tot.kcal)} kcal · E${fmt(x.tot.P)} K${fmt(x.tot.C)} V${fmt(x.tot.F)}</span></div>
+          ${x.c.map(y=>`<div><span class="label">${SLOTS.find(z=>z[0]===y.slot)[1]}</span> · <b>${esc(y.r.n)}</b>${ingList(y.sc)}</div>`).join("")}
+          <button class="btn sm" data-act="planok" data-k="${i}" style="align-self:flex-start">Dit plan nemen</button></div>`).join("")}
+      <p class="hint">"Dit plan nemen" logt de gewoontes en de gerechten meteen. Eet je toch iets anders, verwijder het dan gewoon.</p>`;
+  }
   if(s.type==="recipe"){
     const r=S.draft,tot=sum(r.items.map(([id,g])=>nutr(id,g)));
     h=`${head(r.isNew?"Nieuw recept":"Recept bewerken")}
@@ -357,6 +402,11 @@ document.addEventListener("click",async e=>{
     case"delrec":if(!S.confirmDel){S.confirmDel=true;renderSheet();return}D.recipes=D.recipes.filter(x=>x.id!==S.draft.id);save();closeSheet();toast("Recept verwijderd");break;
     case"logrec":{const r=D.recipes.find(x=>x.id===k),dd=S.sheet?.meal?S.date:todayIso(),d=day(dd),sc=scaled(r,slotTarget(dayTarget(d.train),r.slot));
       d.entries.push({id:uid(),meal:S.sheet?.meal||r.slot,name:r.n,recipe:r.id,items:sc.items,...sc.tot});save();closeSheet();toast(`${r.n} gelogd`);break}
+    case"plan":openSheet({type:"plan",habits:new Set(habits(S.date).map(x=>x.id))});return;
+    case"planok":{const s=S.sheet,res=suggest(S.date,s.habits),x=res.combos[+k],d=day(S.date);
+      res.hs.forEach(h=>d.entries.push({...h.e,id:uid()}));
+      x.c.forEach(y=>d.entries.push({id:uid(),meal:y.slot,name:y.r.n,recipe:y.r.id,items:y.sc.items,...y.sc.tot}));
+      save();closeSheet();toast("Plan gelogd");break}
     case"tday":{const i=+k,p=D.profile;p.trainDays=p.trainDays.includes(i)?p.trainDays.filter(x=>x!==i):[...p.trainDays,i].sort();save();break}
     case"calc":{const lastW=Object.keys(D.weights).sort().pop();if(!lastW){toast("Vul eerst je gewicht in");return}
       const w=D.weights[lastW],kc=r10(bmrOf(w).v*1.55*0.8),m=macrosFor(kc,w);["kcal","P","C","F"].forEach(x=>$("#t-"+x).value=m[x]);updT();toast("Voorstel ingevuld. Druk op Doel opslaan.");return}
@@ -393,6 +443,7 @@ function updT(){const v=id=>+$("#t-"+id).value||0,mk=v("P")*4+v("C")*4+v("F")*9,
 document.addEventListener("change",async e=>{
   const t=e.target;
   if(t.id==="r-slot")S.draft.slot=t.value;
+  if(t.dataset.habit!=null){t.checked?S.sheet.habits.add(t.dataset.habit):S.sheet.habits.delete(t.dataset.habit);renderSheet()}
   if(t.dataset.ri!=null)renderSheet();
   if(t.id==="imp"&&t.files[0]){try{const j=JSON.parse(await t.files[0].text());if(!j.target||!j.days)throw 0;D=j;save();toast("Back-up teruggezet");render()}catch(err){toast("Dit is geen geldig back-upbestand")}}
 });
